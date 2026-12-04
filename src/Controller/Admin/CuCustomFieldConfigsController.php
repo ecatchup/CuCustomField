@@ -187,15 +187,6 @@ class CuCustomFieldConfigsController extends \CuCustomField\Controller\Admin\CuC
 
 
     /**
-     * [ADMIN] 削除
-     *
-     * @param int $id
-     */
-    public function delete($id = null)
-    {
-        parent::admin_delete($id);
-    }
-    /**
      * 各ブログ別のカスタムフィールド設定データを作成する
      * - カスタムフィールド設定データがないブログ用のデータのみ作成する
      *

@@ -85,30 +85,33 @@ $contentTitle = $blogContentDatas[$contentId] ?? '';
 	<?php echo $this->BcListTable->dispatchShowRow($data) ?>
 	<td class="row-tools bca-table-listup__tbody-td bca-table-listup__tbody-td--actions"><?php // アクション ?>
 		<?php
-		//非公開
-		$this->BcBaser->link('',
-			[
-				'action' => 'ajax_unpublish',
-				$record['id'] ?? null
-			],
-			[
-				'title' => __d('baser', '非公開'),
-				'class' => 'btn-unpublish bca-btn-icon',
-				'data-bca-btn-type' => 'unpublish',
-				'data-bca-btn-size' => 'lg'
-		]);
-		//公開
-		$this->BcBaser->link('',
-			[
-				'action' => 'ajax_publish',
-				$record['id'] ?? null
-			],
-			[
-				'title' => __d('baser', '公開'),
-				'class' => 'btn-publish bca-btn-icon',
-				'data-bca-btn-type' => 'publish',
-				'data-bca-btn-size' => 'lg'
-			]);
+		if ($this->CuCustomField->allowPublish($data, 'CuCustomFieldConfig')) {
+			//非公開
+			echo $this->BcAdminForm->postLink('',
+				[
+					'action' => 'unpublish',
+					$record['id'] ?? null
+				],
+				[
+					'title' => __d('baser', '非公開'),
+					'class' => 'btn-unpublish bca-btn-icon',
+					'data-bca-btn-type' => 'unpublish',
+					'data-bca-btn-size' => 'lg'
+				]);
+		} else {
+			//公開
+			echo $this->BcAdminForm->postLink('',
+				[
+					'action' => 'publish',
+					$record['id'] ?? null
+				],
+				[
+					'title' => __d('baser', '公開'),
+					'class' => 'btn-publish bca-btn-icon',
+					'data-bca-btn-type' => 'publish',
+					'data-bca-btn-size' => 'lg'
+				]);
+		}
 		//フィールド管理
 		$this->BcBaser->link('',
 			[
@@ -135,12 +138,13 @@ $contentTitle = $blogContentDatas[$contentId] ?? '';
 				'data-bca-btn-size' => 'lg'
 			]);
 		//削除
-		$this->BcBaser->link('',
+		echo $this->BcAdminForm->postLink('',
 			[
-				'action' => 'ajax_delete',
+				'action' => 'delete',
 				$record['id'] ?? null
 			],
 			[
+				'confirm' => __d('baser_core', '{0} を本当に削除してもいいですか？', $contentTitle) . "\n" . __d('baser_core', '設定したフィールドもすべて削除されます。'),
 				'title' => __d('baser', '削除'),
 				'class' => 'btn-delete bca-btn-icon',
 				'data-bca-btn-type' => 'delete',

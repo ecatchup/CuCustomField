@@ -8,6 +8,7 @@ use BaserCore\Utility\BcUtil;
 use BaserCore\Error\BcException;
 use Cake\ORM\TableRegistry;
 use Cake\ORM\Exception\PersistenceFailedException;
+use Cake\Datasource\Exception\RecordNotFoundException;
 
 /**
  * CuCustomField : baserCMS Custom Field
@@ -91,56 +92,107 @@ class CuCustomFieldAppController extends \BaserCore\Controller\Admin\BcAdminAppC
     }
 
     /**
-     * [ADMIN] 削除処理　(ajax)
+     * [ADMIN] 削除
      *
      * @param int $id
+     * @return \Cake\Http\Response|null
      */
-    public function ajax_delete($id = null)
+    public function delete($id = null)
     {
-        if (!$id) {
-            $this->ajaxError(500, '無効な処理です。');
+        $this->request->allowMethod(['post', 'delete']);
+        $table = $this->fetchTable();
+        try {
+            $entity = $table->get($id);
+        } catch (RecordNotFoundException $e) {
+            $this->BcMessage->setError(__d('baser_core', '無効な処理です。'));
+            return $this->redirect(['action' => 'index']);
         }
-        // 削除実行
-        if ($this->_delete($id)) {
-            clearViewCache();
-            exit(true);
+        try {
+            $table->deleteOrFail($entity);
+            $this->BcMessage->setSuccess(__d('baser_core', '{0}「{1}」を削除しました。', $this->controlName, $this->getDisplayName($entity)));
+            BcUtil::clearAllCache();
+        } catch (\Throwable $e) {
+            $this->BcMessage->setError(__d('baser_core', 'データベース処理中にエラーが発生しました。'));
         }
-        exit;
+        return $this->redirect($this->getIndexUrl($entity));
     }
+
     /**
-     * [ADMIN] 無効状態にする（AJAX）
+     * [ADMIN] 公開状態にする
      *
      * @param int $id
+     * @return \Cake\Http\Response|null
      */
-    public function ajax_unpublish($id)
+    public function publish($id = null)
     {
-        if (!$id) {
-            $this->ajaxError(500, '無効な処理です。');
-        }
-        if ($this->_changeStatus($id, false)) {
-            clearViewCache();
-            exit(true);
-        } else {
-            $this->ajaxError(500, $this->{$this->defaultTable}->validationErrors);
-        }
-        exit;
+        return $this->changeStatus($id, true);
     }
+
     /**
-     * [ADMIN] 有効状態にする（AJAX）
+     * [ADMIN] 非公開状態にする
      *
      * @param int $id
+     * @return \Cake\Http\Response|null
      */
-    public function ajax_publish($id)
+    public function unpublish($id = null)
     {
-        if (!$id) {
-            $this->ajaxError(500, '無効な処理です。');
+        return $this->changeStatus($id, false);
+    }
+
+    /**
+     * 公開状態を変更して一覧に戻る
+     *
+     * @param int $id
+     * @param bool $status
+     * @return \Cake\Http\Response|null
+     */
+    protected function changeStatus($id, bool $status)
+    {
+        $this->request->allowMethod(['post', 'put']);
+        $table = $this->fetchTable();
+        try {
+            $entity = $table->get($id);
+        } catch (RecordNotFoundException $e) {
+            $this->BcMessage->setError(__d('baser_core', '無効な処理です。'));
+            return $this->redirect(['action' => 'index']);
         }
-        if ($this->_changeStatus($id, true)) {
-            clearViewCache();
-            exit(true);
-        } else {
-            $this->ajaxError(500, $this->{$this->defaultTable}->validationErrors);
+        try {
+            $entity = $table->patchEntity($entity, ['status' => $status], ['validate' => false]);
+            $table->saveOrFail($entity);
+            $message = $status ? '{0}「{1}」を公開状態にしました。' : '{0}「{1}」を非公開状態にしました。';
+            $this->BcMessage->setSuccess(__d('baser_core', $message, $this->controlName, $this->getDisplayName($entity)));
+            BcUtil::clearAllCache();
+        } catch (\Throwable $e) {
+            $this->BcMessage->setError(__d('baser_core', 'データベース処理中にエラーが発生しました。'));
         }
-        exit;
+        return $this->redirect($this->getIndexUrl($entity));
+    }
+
+    /**
+     * メッセージに出す名前を取得する
+     *
+     * @param \Cake\Datasource\EntityInterface $entity
+     * @return string
+     */
+    protected function getDisplayName($entity): string
+    {
+        if (!empty($entity->name)) {
+            return (string)$entity->name;
+        }
+        if (!empty($entity->content_id) && !empty($this->blogContentDatas[$entity->content_id])) {
+            return (string)$this->blogContentDatas[$entity->content_id];
+        }
+        return (string)$entity->id;
+    }
+
+    /**
+     * 処理のあとに戻る一覧の URL を取得する
+     *
+     * @param \Cake\Datasource\EntityInterface $entity
+     * @return array
+     */
+    protected function getIndexUrl($entity): array
+    {
+        return ['action' => 'index'];
     }
 }
