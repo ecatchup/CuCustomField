@@ -7,6 +7,7 @@ use Cake\Core\Configure;
 use Cake\Core\Plugin;
 use Cake\ORM\TableRegistry;
 use BaserCore\Utility\BcSiteConfig;
+use BaserCore\Utility\BcUtil;
 use Cake\Utility\Hash;
 
 /**
@@ -337,81 +338,94 @@ class CuCustomFieldDefinitionsController extends \BaserCore\Controller\Admin\BcA
      * [ADMIN] 削除
      *
      * @param int $configId
-     * @param int $foreignId
+     * @param int $id
+     * @return \Cake\Http\Response|null
      */
     public function delete($configId = null, $id = null)
     {
-        if (!$configId || !$id) {
-            $this->BcMessage->setError('無効な処理です。');
-            $this->redirect(['action' => 'index']);
+        $this->request->allowMethod(['post', 'delete']);
+        $entity = $this->getDefinition($configId, $id);
+        if (!$entity) {
+            $this->BcMessage->setError(__d('baser_core', '無効な処理です。'));
+            return $this->redirect(['controller' => 'cu_custom_field_configs', 'action' => 'index']);
         }
-        // 削除前にメッセージ用にカスタムフィールドを取得する
-        $data = $this->CuCustomFieldDefinition->read($id);
-        if ($this->CuCustomFieldDefinition->delete($id)) {
-            $message = $this->name . '「' . $data['CuCustomFieldDefinition']['name'] . '」を削除しました。';
-            $this->BcMessage->setSuccess($message);
-            $this->redirect(['action' => 'index', $configId]);
-        } else {
-            $this->BcMessage->setError('データベース処理中にエラーが発生しました。');
+        try {
+            $this->CuCustomFieldDefinition->deleteOrFail($entity);
+            $this->BcMessage->setSuccess(__d('baser_core', 'フィールド「{0}」を削除しました。', $entity->name));
+            BcUtil::clearAllCache();
+        } catch (\Throwable $e) {
+            $this->BcMessage->setError(__d('baser_core', 'データベース処理中にエラーが発生しました。'));
         }
-        $this->redirect(['action' => 'index', $configId]);
+        return $this->redirect(['action' => 'index', $entity->config_id]);
     }
+
     /**
-     * [ADMIN] 削除処理　(ajax)
+     * [ADMIN] 公開状態にする
      *
      * @param int $configId
      * @param int $id
+     * @return \Cake\Http\Response|null
      */
-    public function ajax_delete($configId = null, $id = null)
+    public function publish($configId = null, $id = null)
     {
-        if (!$configId || !$id) {
-            $this->ajaxError(500, '無効な処理です。');
-        }
-        // 削除実行
-        if ($this->CuCustomFieldDefinition->delete($id)) {
-            clearViewCache();
-            exit(true);
-        }
-        exit;
+        return $this->changeStatus($configId, $id, true);
     }
+
     /**
-     * [ADMIN] 無効状態にする（AJAX）
+     * [ADMIN] 非公開状態にする
      *
      * @param int $configId
      * @param int $id
+     * @return \Cake\Http\Response|null
      */
-    public function ajax_unpublish($id = null)
+    public function unpublish($configId = null, $id = null)
     {
-        if (!$id) {
-            $this->ajaxError(500, '無効な処理です。');
-        }
-        if ($this->_changeStatus($id, false)) {
-            clearViewCache();
-            exit(true);
-        } else {
-            $this->ajaxError(500, $this->{$this->modelClass}->validationErrors);
-        }
-        exit;
+        return $this->changeStatus($configId, $id, false);
     }
+
     /**
-     * [ADMIN] 有効状態にする（AJAX）
+     * 公開状態を変更して一覧に戻る
      *
      * @param int $configId
      * @param int $id
+     * @param bool $status
+     * @return \Cake\Http\Response|null
      */
-    public function ajax_publish($id = null)
+    protected function changeStatus($configId, $id, bool $status)
     {
-        if (!$id) {
-            $this->ajaxError(500, '無効な処理です。');
+        $this->request->allowMethod(['post', 'put']);
+        $entity = $this->getDefinition($configId, $id);
+        if (!$entity) {
+            $this->BcMessage->setError(__d('baser_core', '無効な処理です。'));
+            return $this->redirect(['controller' => 'cu_custom_field_configs', 'action' => 'index']);
         }
-        if ($this->_changeStatus($id, true)) {
-            clearViewCache();
-            exit(true);
-        } else {
-            $this->ajaxError(500, $this->{$this->modelClass}->validationErrors);
+        try {
+            $entity = $this->CuCustomFieldDefinition->patchEntity($entity, ['status' => $status], ['validate' => false]);
+            $this->CuCustomFieldDefinition->saveOrFail($entity);
+            $message = $status ? 'フィールド「{0}」を公開状態にしました。' : 'フィールド「{0}」を非公開状態にしました。';
+            $this->BcMessage->setSuccess(__d('baser_core', $message, $entity->name));
+            BcUtil::clearAllCache();
+        } catch (\Throwable $e) {
+            $this->BcMessage->setError(__d('baser_core', 'データベース処理中にエラーが発生しました。'));
         }
-        exit;
+        return $this->redirect(['action' => 'index', $entity->config_id]);
     }
+
+    /**
+     * 設定IDとIDからフィールド定義を取得する
+     *
+     * @param int $configId
+     * @param int $id
+     * @return \Cake\Datasource\EntityInterface|null
+     */
+    protected function getDefinition($configId, $id)
+    {
+        if (!$configId || !$id) return null;
+        return $this->CuCustomFieldDefinition->find()
+            ->where(['id' => (int)$id, 'config_id' => (int)$configId])
+            ->first();
+    }
+
     /**
      * [ADMIN] 並び順を上げる
      *

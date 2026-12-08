@@ -71,29 +71,34 @@ $class = ' class="' . implode(' ', $classies) . '"';
 	<?php echo $this->BcListTable->dispatchShowRow($data) ?>
 	<td class="row-tools bca-table-listup__tbody-td bca-table-listup__tbody-td--actions"><?php // アクション ?>
 		<?php
-		// 非公開
-		$this->BcBaser->link('',
-			[
-				'action' => 'ajax_unpublish',
-				$data['CuCustomFieldDefinition']['id']
-			],
-			[
-				'title' => __d('baser', '非公開'),
-				'class' => 'btn-unpublish bca-btn-icon',
-				'data-bca-btn-type' => 'unpublish', 'data-bca-btn-size' => 'lg'
-			]);
-		// 公開
-		$this->BcBaser->link('',
-			[
-				'action' => 'ajax_publish',
-				$data['CuCustomFieldDefinition']['id']
-			],
-			[
-				'title' => __d('baser', '公開'),
-				'class' => 'btn-publish bca-btn-icon',
-				'data-bca-btn-type' => 'publish',
-				'data-bca-btn-size' => 'lg'
-			]);
+		if ($this->CuCustomField->allowPublish($data)) {
+			// 非公開
+			echo $this->BcAdminForm->postLink('',
+				[
+					'action' => 'unpublish',
+					$data['CuCustomFieldDefinition']['config_id'],
+					$data['CuCustomFieldDefinition']['id']
+				],
+				[
+					'title' => __d('baser', '非公開'),
+					'class' => 'btn-unpublish bca-btn-icon',
+					'data-bca-btn-type' => 'unpublish', 'data-bca-btn-size' => 'lg'
+				]);
+		} else {
+			// 公開
+			echo $this->BcAdminForm->postLink('',
+				[
+					'action' => 'publish',
+					$data['CuCustomFieldDefinition']['config_id'],
+					$data['CuCustomFieldDefinition']['id']
+				],
+				[
+					'title' => __d('baser', '公開'),
+					'class' => 'btn-publish bca-btn-icon',
+					'data-bca-btn-type' => 'publish',
+					'data-bca-btn-size' => 'lg'
+				]);
+		}
 		// 編集
 		$this->BcBaser->link('',
 			[
@@ -109,13 +114,14 @@ $class = ' class="' . implode(' ', $classies) . '"';
 				'data-bca-btn-size' => 'lg'
 			]);
 		// 削除
-		$this->BcBaser->link('',
+		echo $this->BcAdminForm->postLink('',
 			[
-				'action' => 'ajax_delete',
-				$data['CuCustomFieldConfig']['id'],
+				'action' => 'delete',
+				$data['CuCustomFieldDefinition']['config_id'],
 				$data['CuCustomFieldDefinition']['id']
 			],
 			[
+				'confirm' => __d('baser_core', '{0} を本当に削除してもいいですか？', $data['CuCustomFieldDefinition']['name']),
 				'title' => __d('baser', '削除'),
 				'class' => 'btn-delete bca-btn-icon',
 				'data-bca-btn-type' => 'delete',
